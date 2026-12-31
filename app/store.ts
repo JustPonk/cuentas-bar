@@ -1,3 +1,5 @@
+import { emptySync, type Sync } from "./sync";
+
 export type Method = "yape" | "tarjeta";
 export type Category = "Tragos" | "Cervezas" | "Sin alcohol" | "Snacks";
 export const CATEGORIES: Category[] = ["Tragos", "Cervezas", "Sin alcohol", "Snacks"];
@@ -17,6 +19,7 @@ export type State = {
   accounts: Account[];
   selected: string | null;
   counter: number;
+  sync: Sync;
 };
 
 const KEY = "cuentas-bar-v1";
@@ -44,12 +47,16 @@ const example: [Category, string, number][] = [
   ["Snacks", "Piqueo", 3500],
 ];
 
+export const exampleMenu = (): Product[] =>
+  example.map(([category, name, price], i) => ({ id: `p${i + 1}`, name, price, category }));
+
 export function initialState(): State {
   return {
-    menu: example.map(([category, name, price], i) => ({ id: `p${i + 1}`, name, price, category })),
+    menu: exampleMenu(),
     accounts: [],
     selected: null,
     counter: 0,
+    sync: emptySync(),
   };
 }
 
@@ -58,7 +65,7 @@ export function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw);
-      if (Array.isArray(data?.menu) && Array.isArray(data?.accounts)) return data;
+      if (Array.isArray(data?.menu) && Array.isArray(data?.accounts)) return { ...data, sync: data.sync ?? emptySync() };
     }
   } catch {
     // Datos ilegibles o almacenamiento bloqueado: se empieza de cero.

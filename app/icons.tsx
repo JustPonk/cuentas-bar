@@ -100,6 +100,8 @@ const UI = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   pencil: "m4 20 1-5L16 4l4 4L9 19ZM14 6l4 4",
   chevron: "m6 15 6-6 6 6",
+  cloud: "M7 19a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 18.900 10.600 4.300 4.300 0 0 1 18 19Z",
+  close: "M6 6l12 12M18 6 6 18",
   check: "m5 12.500 4.500 4.500L19 7.500",
 };
 export function Icon({ name }: { name: keyof typeof UI }) {

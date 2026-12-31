@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  CATEGORIES, load, money, newId, parsePrice, save, total,
+  CATEGORIES, money, newId, parsePrice, total,
   type Account, type Category, type Method, type Product, type State,
 } from "./store";
+import { useCloud } from "./cloud";
+import { CloudButton, CloudSheet } from "./cloud-sheet";
 import { Icon, ProductIcon } from "./icons";
 
 type View = "cuentas" | "cobradas" | "carta";
@@ -19,11 +21,10 @@ function Avatar({ account }: { account: Account }) {
 }
 
 export default function Bar() {
-  const [state, setState] = useState<State>(load);
+  const cloud = useCloud();
+  const { state, setState, saved } = cloud;
   const [view, setView] = useState<View>("cuentas");
-  const [saved, setSaved] = useState(true);
-
-  useEffect(() => setSaved(save(state)), [state]);
+  const [sheet, setSheet] = useState(false);
 
   // Guarda la app para que vuelva a abrir aunque se vaya la señal.
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function Bar() {
 
   return (
     <div className="app">
+      <header className="top">
       <nav className="tabs" aria-label="Secciones">
         {([["cuentas", "Cuentas", open.length], ["cobradas", "Cobradas", paid.length], ["carta", "Carta", 0]] as const).map(
           ([id, label, count]) => (
@@ -57,6 +59,9 @@ export default function Bar() {
           ),
         )}
       </nav>
+      <CloudButton status={cloud.status} onClick={() => setSheet(true)} />
+      </header>
+      {sheet && <CloudSheet cloud={cloud} onClose={() => setSheet(false)} />}
       {!saved && <p className="warning" role="alert">Este navegador no está guardando los datos. No uses modo incógnito.</p>}
       {view === "cuentas" && <Accounts state={state} open={open} setState={setState} updateAccount={updateAccount} />}
       {view === "cobradas" && (
@@ -336,13 +341,13 @@ function Menu({ state, setState }: { state: State; setState: SetState }) {
           {state.menu.filter((p) => p.category === category).map((p) => (
             <div className="edit" key={p.id}>
               <ProductIcon name={p.name} category={p.category} />
-              <input aria-label="Nombre del producto" defaultValue={p.name} maxLength={30} autoComplete="off"
+              <input key={p.name} aria-label="Nombre del producto" defaultValue={p.name} maxLength={30} autoComplete="off"
                 onBlur={(e) => {
                   const name = e.target.value.trim();
                   if (name) edit(p.id, { name });
                   else e.target.value = p.name;
                 }} />
-              <PriceInput label={`Precio de ${p.name}`} value={p.price} onSave={(price) => edit(p.id, { price })} />
+              <PriceInput key={p.price} label={`Precio de ${p.name}`} value={p.price} onSave={(price) => edit(p.id, { price })} />
               <button aria-label={`Eliminar ${p.name}`}
                 onClick={() => confirm(`¿Quitar ${p.name} de la carta?`) &&
                   setState((s) => ({ ...s, menu: s.menu.filter((x) => x.id !== p.id) }))}><Icon name="trash" /></button>
