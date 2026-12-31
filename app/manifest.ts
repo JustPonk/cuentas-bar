@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Cuentas",
     start_url: "/",
     display: "standalone",
-    background_color: "#10231d",
-    theme_color: "#10231d",
+    background_color: "#17111f",
+    theme_color: "#17111f",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }

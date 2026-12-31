@@ -5,9 +5,18 @@ import {
   CATEGORIES, load, money, newId, parsePrice, save, total,
   type Account, type Category, type Method, type Product, type State,
 } from "./store";
+import { Icon, ProductIcon } from "./icons";
 
 type View = "cuentas" | "cobradas" | "carta";
 const METHOD_NAME: Record<Method, string> = { yape: "Yape", tarjeta: "Tarjeta" };
+
+/** Color fijo por cuenta, para reconocer a cada persona de un vistazo. */
+const hue = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+function Avatar({ account }: { account: Account }) {
+  const words = account.name.trim().split(/\s+/);
+  const text = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2) || "?";
+  return <i className="avatar" style={{ "--hue": hue(account.id) } as React.CSSProperties} aria-hidden="true">{text}</i>;
+}
 
 export default function Bar() {
   const [state, setState] = useState<State>(load);
@@ -115,6 +124,7 @@ function Accounts({ state, open, setState, updateAccount }: {
   if (!current) {
     return (
       <main className="empty">
+        <Toast />
         <h1>No hay cuentas abiertas</h1>
         <p>Agrega una persona y toca lo que va pidiendo.</p>
         <button className="primary" onClick={addPerson}>Agregar persona</button>
@@ -126,7 +136,7 @@ function Accounts({ state, open, setState, updateAccount }: {
   return (
     <>
       <div className="people">
-        <button className="add-person" onClick={addPerson} aria-label="Agregar persona">+</button>
+        <button className="add-person" onClick={addPerson} aria-label="Agregar persona"><Icon name="plus" /></button>
         <div className="strip" ref={strip}>
           {open.map((a) => (
             <button
@@ -135,8 +145,8 @@ function Accounts({ state, open, setState, updateAccount }: {
               aria-pressed={a.id === current.id}
               onClick={() => { setDetail(false); setState((s) => ({ ...s, selected: a.id })); }}
             >
-              <span>{a.name || "Sin nombre"}</span>
-              <b>{money(total(a))}</b>
+              <Avatar account={a} />
+              <span>{a.name || "Sin nombre"}<b>{money(total(a))}</b></span>
             </button>
           ))}
         </div>
@@ -144,6 +154,7 @@ function Accounts({ state, open, setState, updateAccount }: {
 
       <main className="scroll">
         <div className="who">
+          <label>
           <input
             key={current.id}
             aria-label="Nombre de la persona"
@@ -155,20 +166,28 @@ function Accounts({ state, open, setState, updateAccount }: {
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             onChange={(e) => updateAccount(current.id, (a) => ({ ...a, name: e.target.value }))}
           />
+          <Icon name="pencil" />
+          </label>
           <button
-            className="text-button"
+            className="round"
+            aria-label="Borrar esta cuenta"
             onClick={() => {
               if (sum > 0 && !confirm(`¿Borrar la cuenta de ${current.name || "esta persona"} (${money(sum)})?`)) return;
               setState((s) => ({ ...s, accounts: s.accounts.filter((a) => a.id !== current.id) }));
             }}
           >
-            Borrar
+            <Icon name="trash" />
           </button>
+        </div>
+        <div className="jump">
+          {CATEGORIES.filter((c) => state.menu.some((p) => p.category === c)).map((c) => (
+            <button key={c} onClick={() => document.getElementById(c)?.scrollIntoView({ block: "start" })}>{c}</button>
+          ))}
         </div>
         {CATEGORIES.map((category) => {
           const products = state.menu.filter((p) => p.category === category && p.name.trim());
           return products.length > 0 && (
-            <section key={category}>
+            <section key={category} id={category}>
               <h2>{category}</h2>
               <div className="grid">
                 {products.map((p) => {
@@ -176,12 +195,13 @@ function Accounts({ state, open, setState, updateAccount }: {
                   return (
                     <div key={p.id} className={qty ? "product has" : "product"}>
                       <button className="add" onClick={() => add(p)} aria-label={`Agregar ${p.name}, ${money(p.price)}`}>
+                        <ProductIcon name={p.name} category={p.category} />
                         <span>{p.name}</span>
                         <small>{money(p.price)}</small>
                       </button>
                       {qty > 0 && (
                         <button className="minus" onClick={() => remove(p.id)} aria-label={`Quitar un ${p.name}`}>
-                          <b>{qty}</b><i>−</i>
+                          <Icon name="minus" /><b key={qty}>{qty}</b>
                         </button>
                       )}
                     </div>
@@ -200,14 +220,14 @@ function Accounts({ state, open, setState, updateAccount }: {
               <li key={l.id}>
                 <span>{l.qty} × {l.name}</span>
                 <b>{money(l.price * l.qty)}</b>
-                <button onClick={() => remove(l.id)} aria-label={`Quitar un ${l.name}`}>−</button>
+                <button onClick={() => remove(l.id)} aria-label={`Quitar un ${l.name}`}><Icon name="minus" /></button>
               </li>
             ))}
           </ul>
         )}
         <div className="pay-row">
           <button className="total" onClick={() => setDetail(!detail)} aria-expanded={detail} disabled={!current.lines.length}>
-            <small>{detail ? "Ocultar detalle" : "Ver detalle"}</small>
+            <small>{detail ? "Ocultar detalle" : "Ver detalle"}<Icon name="chevron" /></small>
             <b>{money(sum)}</b>
           </button>
           {(["yape", "tarjeta"] as const).map((m) => (
@@ -217,7 +237,7 @@ function Accounts({ state, open, setState, updateAccount }: {
               aria-pressed={current.method === m}
               onClick={() => updateAccount(current.id, (a) => ({ ...a, method: a.method === m ? null : m }))}
             >
-              {METHOD_NAME[m]}
+              {current.method === m && <Icon name="check" />}{METHOD_NAME[m]}
             </button>
           ))}
         </div>
@@ -238,6 +258,16 @@ function Accounts({ state, open, setState, updateAccount }: {
   );
 }
 
+function Toast() {
+  return (
+    <div className="toast">
+      <ProductIcon name="Mojito" category="Tragos" />
+      <ProductIcon name="Pisco sour" category="Tragos" />
+      <ProductIcon name="Whisky" category="Tragos" />
+    </div>
+  );
+}
+
 function Paid({ accounts, onReopen, onClear }: {
   accounts: Account[];
   onReopen: (id: string) => void;
@@ -247,6 +277,7 @@ function Paid({ accounts, onReopen, onClear }: {
   if (!accounts.length) {
     return (
       <main className="empty">
+        <Toast />
         <h1>Todavía no cobras ninguna cuenta</h1>
         <p>Aquí verás cuánto entró por Yape y cuánto con tarjeta.</p>
       </main>
@@ -255,15 +286,19 @@ function Paid({ accounts, onReopen, onClear }: {
   return (
     <main className="scroll">
       <dl className="summary">
-        <div><dt>Yape</dt><dd>{money(by("yape"))}</dd></div>
-        <div><dt>Tarjeta</dt><dd>{money(by("tarjeta"))}</dd></div>
         <div className="all"><dt>Total cobrado</dt><dd>{money(by("yape") + by("tarjeta"))}</dd></div>
+        <div className="split" aria-hidden="true">
+          {by("yape") > 0 && <i className="yape" style={{ flexGrow: by("yape") }} />}
+          {by("tarjeta") > 0 && <i className="tarjeta" style={{ flexGrow: by("tarjeta") }} />}
+        </div>
+        <div><dt className="dot yape">Yape</dt><dd>{money(by("yape"))}</dd></div>
+        <div><dt className="dot tarjeta">Tarjeta</dt><dd>{money(by("tarjeta"))}</dd></div>
       </dl>
       {accounts.map((a) => (
         <details key={a.id} className="paid">
           <summary>
-            <span>{a.name || "Sin nombre"}</span>
-            <em className={a.method!}>{METHOD_NAME[a.method!]}</em>
+            <Avatar account={a} />
+            <span>{a.name || "Sin nombre"}<em className={`dot ${a.method}`}>{METHOD_NAME[a.method!]}</em></span>
             <b>{money(total(a))}</b>
           </summary>
           <ul>
@@ -300,6 +335,7 @@ function Menu({ state, setState }: { state: State; setState: SetState }) {
           <h2>{category}</h2>
           {state.menu.filter((p) => p.category === category).map((p) => (
             <div className="edit" key={p.id}>
+              <ProductIcon name={p.name} category={p.category} />
               <input aria-label="Nombre del producto" defaultValue={p.name} maxLength={30} autoComplete="off"
                 onBlur={(e) => {
                   const name = e.target.value.trim();
@@ -309,7 +345,7 @@ function Menu({ state, setState }: { state: State; setState: SetState }) {
               <PriceInput label={`Precio de ${p.name}`} value={p.price} onSave={(price) => edit(p.id, { price })} />
               <button aria-label={`Eliminar ${p.name}`}
                 onClick={() => confirm(`¿Quitar ${p.name} de la carta?`) &&
-                  setState((s) => ({ ...s, menu: s.menu.filter((x) => x.id !== p.id) }))}>×</button>
+                  setState((s) => ({ ...s, menu: s.menu.filter((x) => x.id !== p.id) }))}><Icon name="trash" /></button>
             </div>
           ))}
           <NewProduct category={category}
@@ -348,7 +384,7 @@ function NewProduct({ category, onAdd }: { category: Category; onAdd: (name: str
         autoComplete="off" onChange={(e) => setName(e.target.value)} />
       <input className="price" aria-label="Precio del nuevo producto" placeholder="0.00" inputMode="decimal"
         value={price} onChange={(e) => setPrice(e.target.value)} />
-      <button aria-label="Agregar a la carta" disabled={!name.trim() || cents === null}>+</button>
+      <button aria-label="Agregar a la carta" disabled={!name.trim() || cents === null}><Icon name="plus" /></button>
     </form>
   );
 }
